@@ -1,13 +1,13 @@
 package com.loopplayer.youtube
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private lateinit var webView: WebView
 
@@ -26,9 +26,12 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(webView)
 
-        webView.loadUrl("https://chayk7.github.io/loop-player-youtube/")
+        webView.loadUrl(
+            "https://chayk7.github.io/loop-player-youtube/"
+        )
     }
 
+    @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         if (webView.canGoBack()) {
             webView.goBack()

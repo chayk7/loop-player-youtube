@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loop Player YouTube</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#10101c;color:white;font-family:Arial}
+.app{max-width:1100px;margin:auto}
+header{text-align:center;color:#a58aff}
+.panel,.card{background:#222238;border-radius:14px;padding:16px;margin:15px 0}
+input[type=text]{width:100%;padding:14px;background:#34344c;color:white;border:0;border-radius:9px;margin:8px 0}
+button{background:#8066ff;color:white;border:0;border-radius:8px;padding:12px;margin:4px;cursor:pointer}
+.secondary{background:#45455e}
+.danger{background:#a43e55}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.screen{width:100%;aspect-ratio:16/9;background:#080810}
+.screen iframe{width:100%;height:100%;border:0}
+.card h3{margin:5px 0 12px}
+.controls{display:flex;flex-wrap:wrap;gap:5px}
+.controls button{flex:1}
+.settings{display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:12px}
+.status{font-size:12px;color:#b9a9ff;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>∞ LOOP PLAYER</h1>
+<p>YouTube Multi-Loop Edition</p>
+</header>
+
+<section class="panel">
+<h3>Add YouTube video</h3>
+<input type="text" id="url" placeholder="Paste YouTube video or Shorts link">
+<button onclick="addVideo()">+ ADD VIDEO</button>
+<button onclick="playAll()">▶ PLAY ALL</button>
+<button class="secondary" onclick="pauseAll()">Ⅱ PAUSE ALL</button>
+<div class="status" id="status">Ready</div>
+</section>
+
+<div class="grid" id="grid"></div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let videos=[];
+let nextId=0;
+let apiReady=false;
+let pending=[];
+
+function getId(url){
+ try{
+  const u=new URL(url);
+  const host=u.hostname.replace(/^www\./,"");
+  if(host==="youtu.be")return u.pathname.split("/")[1];
+  if(host==="youtube.com"||host==="m.youtube.com"){
+   if(u.pathname==="/watch")return u.searchParams.get("v");
+   const p=u.pathname.split("/").filter(Boolean);
+   if(["shorts","embed","live"].includes(p[0]))return p[1];
+  }
+ }catch(e){}
+ return null;
+}
+
+window.onYouTubeIframeAPIReady=()=>{
+ apiReady=true;
+ pending.forEach(createPlayer);
+ pending=[];
+};
+
+function addVideo(){
+ const input=document.getElementById("url");
+ const videoId=getId(input.value.trim());
+ if(!videoId){alert("Enter a valid YouTube link");return}
+
+ const item={id:++nextId,videoId,loop:true,player:null};
+ videos.push(item);
+
+ const card=document.createElement("section");
+ card.className="card";
+ card.innerHTML=`
+ <h3>Video ${item.id}</h3>
+ <div class="screen"><div id="player-${item.id}"></div></div>
+ <div class="controls">
+ <button data-play>▶ Play</button>
+ <button class="secondary" data-pause>Ⅱ Pause</button>
+ <button class="secondary" data-restart>↻ Restart</button>
+ <button class="danger" data-remove>Remove</button>
+ </div>
+ <div class="settings">
+ <label><input type="checkbox" checked data-loop> Repeat</label>
+ <label>Volume <input type="range" min="0" max="100" value="80" data-volume></label>
+ </div>
+ <p class="status" data-status>Loading...</p>`;
+
+ item.card=card;
+ document.getElementById("grid").appendChild(card);
+
+ card.querySelector("[data-play]").onclick=()=>item.player?.playVideo();
+ card.querySelector("[data-pause]").onclick=()=>item.player?.pauseVideo();
+ card.querySelector("[data-restart]").onclick=()=>{
+  item.player?.seekTo(0,true);
+  item.player?.playVideo();
+ };
+ card.querySelector("[data-loop]").onchange=e=>item.loop=e.target.checked;
+ card.querySelector("[data-volume]").oninput=e=>item.player?.setVolume(+e.target.value);
+ card.querySelector("[data-remove]").onclick=()=>{
+  item.player?.destroy();
+  videos=videos.filter(v=>v!==item);
+  card.remove();
+ };
+
+ input.value="";
+ document.getElementById("status").textContent="Video added";
+
+ if(apiReady)createPlayer(item);
+ else pending.push(item);
+}
+
+function createPlayer(item){
+ if(!item.card.isConnected)return;
+
+ item.player=new YT.Player("player-"+item.id,{
+  width:"100%",height:"100%",videoId:item.videoId,
+  playerVars:{autoplay:0,controls:1,playsinline:1,rel:0},
+  events:{
+   onReady:e=>{
+    e.target.setVolume(80);
+    item.card.querySelector("[data-status]").textContent="Ready";
+   },
+   onStateChange:e=>{
+    if(e.data===YT.PlayerState.ENDED&&item.loop){
+     e.target.seekTo(0,true);
+     e.target.playVideo();
+    }
+   },
+   onError:e=>{
+    item.card.querySelector("[data-status]").textContent="Unavailable ("+e.data+")";
+   }
+  }
+ });
+}
+
+function playAll(){videos.forEach(v=>v.player?.playVideo())}
+function pauseAll(){videos.forEach(v=>v.player?.pauseVideo())}
+</script>
+</body>
+</html>
